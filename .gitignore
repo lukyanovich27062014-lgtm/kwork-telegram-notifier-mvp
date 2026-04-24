@@ -1,0 +1,22 @@
+# секреты
+.env
+
+# виртуальное окружение
+.venv/
+
+# данные и логи (генерируются на лету)
+data/
+logs/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.pytest_cache/
+
+# редакторы / macOS
+.DS_Store
+.idea/
+.vscode/

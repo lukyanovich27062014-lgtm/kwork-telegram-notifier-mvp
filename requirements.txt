@@ -1,0 +1,10 @@
+kwork>=0.2.0
+aiogram>=3.4,<4.0
+pydantic>=2.5
+pydantic-settings>=2.1
+httpx>=0.28
+
+# dev / test
+pytest>=8.0
+pytest-asyncio>=0.23
+respx>=0.21

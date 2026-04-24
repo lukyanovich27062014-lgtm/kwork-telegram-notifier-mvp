@@ -1,0 +1,11 @@
+{
+  "_comment": "6 подкатегорий Kwork уровня 2, покрывающих любимые рубрики пользователя со скриншота. Чтобы изменить — отредактируй руками или запусти scripts/fetch_categories.py для справочника.",
+  "categories": [
+    {"id": 37, "name": "Создание сайта", "parent": "Разработка и IT", "parent_category_id": 37},
+    {"id": 38, "name": "Доработка и настройка сайта", "parent": "Разработка и IT", "parent_category_id": 38},
+    {"id": 41, "name": "Скрипты, боты и mini apps", "parent": "Разработка и IT", "parent_category_id": 41},
+    {"id": 300, "name": "ИИ-генерация видео", "parent": "Аудио, видео, съемка", "parent_category_id": 300},
+    {"id": 303, "name": "ИИ-тексты", "parent": "Тексты и переводы", "parent_category_id": 303},
+    {"id": 306, "name": "ИИ-генерация изображений", "parent": "Дизайн", "parent_category_id": 306}
+  ]
+}
