@@ -65,21 +65,19 @@ open -a TextEdit .env
 
 ### 4. Запуск
 
-Самый простой способ — чтобы MacBook не засыпал:
+Самый удобный способ — через готовый скрипт, который запускает в фоне
+через `screen` и не даёт Mac уйти в sleep (`caffeinate -i`):
 
 ```bash
-source .venv/bin/activate
-caffeinate -i python -m kwork_notifier.main
+./scripts/start.sh          # стартует
+./scripts/stop.sh           # останавливает корректно
+screen -r kwork             # посмотреть живые логи (Ctrl+A D — выйти)
+tail -f logs/notifier.log   # логи из файла
 ```
 
-Для работы в фоне удобно использовать `tmux`:
-
-```bash
-tmux new -s kwork
-caffeinate -i python -m kwork_notifier.main
-# Ctrl+B, потом D — detach (парсер продолжит работать)
-tmux attach -t kwork       # вернуться обратно
-```
+Парсер переживёт закрытие терминала — работает пока Mac включён. Если закроешь
+крышку ноутбука — процесс всё равно может уйти в sleep (это ограничение macOS).
+Для 24/7 — перенос на VPS.
 
 ## Команды в Telegram
 
