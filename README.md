@@ -141,36 +141,3 @@ python scripts/send_fake.py            # ручной тест Telegram — шл
 python scripts/dry_run.py 180          # 3-минутный прогон без отправки в TG
 ```
 
-## Перенос на VPS (потом)
-
-```bash
-# на VPS (Ubuntu/Debian):
-rsync -av --exclude '.venv' --exclude 'data' --exclude 'logs' \
-  ~/kwork/kwork-notifier/ user@vps:/home/user/kwork-notifier/
-
-# там же:
-cd /home/user/kwork-notifier
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && pip install -e .
-
-# systemd:
-sudo tee /etc/systemd/system/kwork-notifier.service << 'EOF'
-[Unit]
-Description=Kwork freelance notifier
-After=network-online.target
-
-[Service]
-Type=simple
-User=user
-WorkingDirectory=/home/user/kwork-notifier
-ExecStart=/home/user/kwork-notifier/.venv/bin/python -m kwork_notifier.main
-Restart=always
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-sudo systemctl enable --now kwork-notifier
-journalctl -u kwork-notifier -f        # смотреть логи
-```
