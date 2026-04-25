@@ -30,8 +30,21 @@ log = logging.getLogger("kwork_notifier")
 GC_INTERVAL_SECONDS = 24 * 3600
 SEEN_TTL_DAYS = 30
 
-# Максимум последовательных 403 до фатального останова
-MAX_CONSECUTIVE_403 = 3
+# Максимум последовательных 403 до фатального останова. Поднято с 3 до 5
+# после реального инцидента, когда серия 403 на /signIn (rate-limit Kwork
+# на частые попытки логина), помноженная на засыпания Mac, давала фатал
+# за час даже без реального бана аккаунта.
+MAX_CONSECUTIVE_403 = 5
+
+# Адаптивные паузы между попытками после 403 (индекс — серия 403, начиная с 1).
+# Растущая лесенка: даём Kwork время "забыть" нас.
+_403_PAUSES_SECONDS = [60, 180, 600, 1800, 3600]
+
+# Если между прошлым и текущим тиком прошло больше этого — считаем что
+# Mac/процесс был в sleep. Тогда перед фетчем ждём WAKE_UP_GRACE_SECONDS,
+# чтобы сетевой стек/DNS поднялись и Kwork "успокоился".
+WAKE_UP_THRESHOLD_SECONDS = 5 * 60
+WAKE_UP_GRACE_SECONDS = 90
 
 # Watchdog: если тика не было больше этого — лог CRITICAL
 WATCHDOG_FACTOR = 2.5
@@ -244,19 +257,36 @@ async def _one_tick(
     consecutive_403: dict,
 ) -> None:
     """Одна итерация: fetch → dedupe → send."""
-    state.last_tick_at = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+
+    # Wake-up detection: если прошлый тик был очень давно — Mac засыпал.
+    # Не бросаемся в API сразу, ждём WAKE_UP_GRACE_SECONDS.
+    if state.last_tick_at is not None:
+        gap = (now - state.last_tick_at).total_seconds()
+        if gap > WAKE_UP_THRESHOLD_SECONDS:
+            log.warning(
+                "Wake-up detected (предыдущий тик %.0f сек назад). "
+                "Ждём %d сек перед запросом.",
+                gap, WAKE_UP_GRACE_SECONDS,
+            )
+            await asyncio.sleep(WAKE_UP_GRACE_SECONDS)
+            now = datetime.now(timezone.utc)
+
+    state.last_tick_at = now
 
     try:
         projects = await kwork.fetch_projects(category_ids)
     except Exception as e:
-        # TODO: распознать 403 конкретнее и паузить по 5/30 мин
         msg = str(e).lower()
         if "403" in msg or "forbidden" in msg or "captcha" in msg:
             consecutive_403["count"] += 1
-            log.error("Получен 403 (серия: %d)", consecutive_403["count"])
+            log.error("Получен 403 (серия: %d/%d): %s",
+                      consecutive_403["count"], MAX_CONSECUTIVE_403, e)
             if consecutive_403["count"] >= MAX_CONSECUTIVE_403:
                 raise _Fatal403(str(e))
-            pause = 300 if consecutive_403["count"] == 1 else 1800
+            # Адаптивная пауза по таблице
+            idx = min(consecutive_403["count"] - 1, len(_403_PAUSES_SECONDS) - 1)
+            pause = _403_PAUSES_SECONDS[idx]
             log.warning("Пауза %d секунд перед следующей попыткой", pause)
             await asyncio.sleep(pause)
             return
@@ -264,6 +294,9 @@ async def _one_tick(
         state.total_errors += 1
         return
 
+    # Успех — сбрасываем счётчик 403 (он мог быть >0 после прошлых неудач).
+    if consecutive_403["count"] > 0:
+        log.info("Восстановились после %d подряд 403", consecutive_403["count"])
     consecutive_403["count"] = 0
 
     # Обогащаем именем категории + дедупликация
